@@ -125,6 +125,18 @@ export const Orders: React.FC = () => {
         }
     }, [location.search, hasProcessedUrlAction]);
 
+    // Mở từ trang khác với bộ lọc sẵn: /orders?search=Tên khách&payment=debt
+    useEffect(() => {
+        const urlParams = new URLSearchParams(location.search);
+        const search = urlParams.get('search');
+        const payment = urlParams.get('payment');
+        if (search !== null) {
+            setLocalSearchTerm(search);
+            dispatch(setSearchTerm(search));
+        }
+        if (payment !== null) dispatch(setPaymentFilter(payment));
+    }, [location.search, dispatch]);
+
     useEffect(() => {
         if (error) {
             setTimeout(() => dispatch(clearError()), 5000);
@@ -456,9 +468,9 @@ export const Orders: React.FC = () => {
         <div 
             className="flex flex-col overflow-hidden"
             style={{ 
-                height: 'calc(100vh - 123px)', // Thêm 5px nữa
+                height: 'calc(100vh - 99px)', // Thêm 5px nữa
                 minHeight: '400px',
-                maxHeight: 'calc(100vh - 123px)' // Đảm bảo không vượt quá
+                maxHeight: 'calc(100vh - 99px)' // Đảm bảo không vượt quá
             }}
         >
             <div className="flex-shrink-0 space-y-3 px-6 pt-1 pb-2">

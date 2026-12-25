@@ -130,17 +130,18 @@ export const DashboardStats: React.FC = () => {
     }
 
     return (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
             {dashboardStats.map((stat, index) => {
                 const Icon = ICON_MAP[stat.icon as keyof typeof ICON_MAP];
                 const accent = STAT_ACCENTS[index] ?? STAT_ACCENTS[0];
                 return (
                     <Card key={index} className="transition-shadow hover:shadow-md">
-                        <CardContent className="p-5">
-                            <div className="flex items-start justify-between">
+                        <CardContent className="p-4">
+                            <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                     <p className="text-sm font-medium text-gray-500">{stat.title}</p>
-                                    <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight text-gray-900">
+                                    {/* Cỡ chữ co theo màn hình để số tiền dài (vd 24.750.808.000 ₫) không bị cắt */}
+                                    <p className="mt-1.5 whitespace-nowrap text-xl 2xl:text-2xl font-bold tabular-nums tracking-tight text-gray-900" title={String(stat.value)}>
                                         {stat.value}
                                     </p>
                                 </div>
@@ -149,7 +150,7 @@ export const DashboardStats: React.FC = () => {
                                 </div>
                             </div>
                             {(stat.change || stat.description) && (
-                                <div className="mt-4 flex items-center gap-2">
+                                <div className="mt-3 flex items-center gap-2">
                                     {stat.change && (
                                         <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${getChangeColor(stat.changeType)}`}>
                                             {stat.change}

@@ -16,17 +16,22 @@ import {
     ChevronDown,
     ChevronRight,
     FileSearch,
-    KeyRound
+    KeyRound,
+    Wallet,
+    Stamp
 } from 'lucide-react';
 import { useDispatch } from 'react-redux';
 import { logout } from '../../store/slices/authSlice';
 import { cn } from '../../lib/utils';
 
-// Menu items chính
+// Menu items chính — khách hàng / đại lý là dữ liệu dùng hằng ngày nên để ngoài, không giấu trong Cài đặt
 const mainMenuItems = [
     { icon: Home, label: 'Tổng quan', path: '/dashboard' },
     { icon: BarChart3, label: 'Thống kê', path: '/statistics' },
     { icon: ShoppingCart, label: 'Đơn hàng', path: '/orders' },
+    { icon: Wallet, label: 'Công nợ', path: '/debts' },
+    { icon: Users, label: 'Khách hàng', path: '/customers' },
+    { icon: UserCheck, label: 'Đại lý', path: '/agents' },
     { icon: Warehouse, label: 'Kho hàng', path: '/stock' },
     { icon: Package, label: 'Sản phẩm', path: '/products' },
     { icon: FileSearch, label: 'Tra cứu MST', path: '/company-lookup' },
@@ -37,8 +42,6 @@ const settingsMenuItems = [
     { icon: Tag, label: 'Danh mục sản phẩm', path: '/categories' },
     { icon: Settings, label: 'Người dùng', path: '/users', adminOnly: true },
     { icon: KeyRound, label: 'Tài khoản đại lý', path: '/client-accounts', adminOnly: true },
-    { icon: UserCheck, label: 'Đại lý', path: '/agents' },
-    { icon: Users, label: 'Khách hàng', path: '/customers' },
 ];
 
 interface SidebarProps {
@@ -83,12 +86,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
             {/* Logo / Brand */}
             <div
                 className={cn(
-                    "flex items-center h-16 border-b border-gray-100 shrink-0",
+                    "flex items-center h-14 border-b border-gray-100 shrink-0",
                     collapsed ? "justify-center px-0" : "gap-3 px-5"
                 )}
             >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 text-lg shadow-sm">
-                    🖋️
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-sm">
+                    <Stamp className="h-5 w-5" />
                 </div>
                 {!collapsed && (
                     <div className="leading-tight">
@@ -100,7 +103,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
 
             {/* Navigation — cuộn nội bộ nếu menu dài hơn màn hình */}
             <nav className={cn("flex-1 overflow-y-auto", collapsed ? "p-2" : "p-3")}>
-                <ul className="space-y-1">
+                <ul className="space-y-0.5">
                     {/* Main menu items */}
                     {mainMenuItems.map((item) => {
                         const Icon = item.icon;
@@ -113,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
                                     title={collapsed ? item.label : undefined}
                                     className={cn(
                                         "flex items-center rounded-lg text-sm font-medium transition-all",
-                                        collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5",
+                                        collapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2",
                                         isActive
                                             ? "bg-blue-600 text-white shadow-sm"
                                             : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
@@ -215,7 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed = false }) => {
                     title={collapsed ? 'Đăng xuất' : undefined}
                     className={cn(
                         "flex w-full items-center rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 transition-all",
-                        collapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
+                        collapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2"
                     )}
                 >
                     <LogOut className="h-[18px] w-[18px] shrink-0" />

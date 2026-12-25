@@ -136,7 +136,7 @@ export const Categories: React.FC = () => {
     };
 
     return (
-        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 123px)', minHeight: '400px' }}>
+        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 99px)', minHeight: '400px' }}>
             {/* Fixed: header + filters */}
             <div className="flex-shrink-0 space-y-4">
             {/* Header */}

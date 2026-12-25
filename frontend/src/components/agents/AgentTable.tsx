@@ -63,7 +63,7 @@ export const AgentTable: React.FC<AgentTableProps> = ({
             <Card className="h-full flex flex-col">
                 <CardContent className="p-0 flex-1 min-h-0 overflow-hidden">
                     <div className="h-full overflow-auto">
-                        <table className="w-full">
+                        <table className="data-table actions-sticky w-full">
                             <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-10">
                                 <tr>
                                     <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">

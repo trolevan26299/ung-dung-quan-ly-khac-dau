@@ -79,6 +79,11 @@ export class StatisticsService {
               $sum: {
                 $cond: [{ $eq: ['$paymentStatus', PaymentStatus.COMPLETED] }, '$totalAmount', 0]
               }
+            },
+            codRevenue: {
+              $sum: {
+                $cond: [{ $eq: ['$paymentStatus', PaymentStatus.PENDING] }, '$totalAmount', 0]
+              }
             }
           }
         }
@@ -91,7 +96,8 @@ export class StatisticsService {
       totalOrders: 0,
       totalRevenue: 0,
       totalDebt: 0,
-      completedRevenue: 0
+      completedRevenue: 0,
+      codRevenue: 0
     };
 
     const profitResult = profitStats[0] || { totalCost: 0, totalSalesValue: 0 };
@@ -102,7 +108,10 @@ export class StatisticsService {
       totalOrders: result.totalOrders,
       totalRevenue: result.totalRevenue, // Tổng tất cả đơn hàng
       totalDebt: result.totalDebt,
-      totalProfit: Math.max(0, totalProfit) // Lợi nhuận thực tế, không âm
+      totalProfit: Math.max(0, totalProfit), // Lợi nhuận thực tế, không âm
+      completedRevenue: result.completedRevenue,
+      codRevenue: result.codRevenue,
+      totalCost: profitResult.totalCost
     };
   }
 
@@ -400,36 +409,66 @@ export class StatisticsService {
     });
   }
 
-  // Báo cáo công nợ
+  // Báo cáo công nợ: các đơn chưa thu tiền (Công nợ + COD) gom theo khách hàng
   async getDebtReport(): Promise<any> {
-    return this.cache.wrap(CacheNamespace.STATISTICS, { debtReport: true }, CacheTTL.STATISTICS, async () => {
+    return this.cache.wrap(CacheNamespace.STATISTICS, { debtReport: 2 }, CacheTTL.STATISTICS, async () => {
     const debtOrders = await this.orderModel.aggregate([
-      { 
-        $match: { 
+      {
+        $match: {
           status: OrderStatus.ACTIVE,
           paymentStatus: { $in: [PaymentStatus.PENDING, PaymentStatus.DEBT] }
-        } 
-      },
-      {
-        $group: {
-          _id: {
-            customerId: '$customerId',
-            agentId: '$agentId'
-          },
-          customerName: { $first: '$customerName' },
-          agentName: { $first: '$agentName' },
-          totalDebt: { $sum: '$totalAmount' },
-          orderCount: { $sum: 1 },
-          oldestOrder: { $min: '$createdAt' }
         }
       },
-      { $sort: { totalDebt: -1 } }
+      // Đơn mới nhất trước để lấy đại lý của đơn gần nhất
+      { $sort: { deliveryDate: -1, createdAt: -1 } },
+      {
+        $group: {
+          _id: this.toObjectIdExpr('$customerId'),
+          agentId: { $first: this.toObjectIdExpr('$agentId') },
+          totalDebt: { $sum: '$totalAmount' },
+          debtAmount: {
+            $sum: { $cond: [{ $eq: ['$paymentStatus', PaymentStatus.DEBT] }, '$totalAmount', 0] }
+          },
+          codAmount: {
+            $sum: { $cond: [{ $eq: ['$paymentStatus', PaymentStatus.PENDING] }, '$totalAmount', 0] }
+          },
+          orderCount: { $sum: 1 },
+          // Ngày lên đơn (deliveryDate) là ngày app dùng cho đơn hàng
+          oldestOrder: { $min: { $ifNull: ['$deliveryDate', '$createdAt'] } },
+          latestOrder: { $max: { $ifNull: ['$deliveryDate', '$createdAt'] } }
+        }
+      },
+      { $sort: { totalDebt: -1 } },
+      // Đơn hàng chỉ lưu mã => lấy tên, SĐT từ khách hàng / đại lý (tra theo index _id)
+      { $addFields: { customerIds: ['$_id', { $toString: '$_id' }] } },
+      { $lookup: { from: 'customers', localField: 'customerIds', foreignField: '_id', as: 'customer' } },
+      { $addFields: { agentIds: ['$agentId', { $toString: '$agentId' }] } },
+      { $lookup: { from: 'agents', localField: 'agentIds', foreignField: '_id', as: 'agent' } },
+      {
+        $project: {
+          _id: 0,
+          customerId: '$_id',
+          agentId: 1,
+          customerName: { $ifNull: [{ $arrayElemAt: ['$customer.name', 0] }, 'Không rõ'] },
+          customerPhone: { $ifNull: [{ $arrayElemAt: ['$customer.phone', 0] }, ''] },
+          agentName: { $ifNull: [{ $arrayElemAt: ['$agent.name', 0] }, ''] },
+          totalDebt: 1,
+          debtAmount: 1,
+          codAmount: 1,
+          orderCount: 1,
+          oldestOrder: 1,
+          latestOrder: 1
+        }
+      }
     ]);
 
-    const totalDebt = debtOrders.reduce((sum, item) => sum + item.totalDebt, 0);
+    const sum = (key: string) => debtOrders.reduce((total, item) => total + (item[key] || 0), 0);
 
     return {
-      totalDebt,
+      totalDebt: sum('totalDebt'),
+      debtAmount: sum('debtAmount'),
+      codAmount: sum('codAmount'),
+      orderCount: sum('orderCount'),
       debtCount: debtOrders.length,
       debtOrders
     };
@@ -493,6 +532,9 @@ export class StatisticsService {
     totalProfit: number;
     totalDebt: number;
     totalOrders: number;
+    completedRevenue: number;
+    codRevenue: number;
+    totalCost: number;
     topCustomers: Array<{
       customer: any;
       totalAmount: number;
@@ -512,18 +554,19 @@ export class StatisticsService {
       month: string;
       revenue: number;
       profit: number;
+      orders: number;
     }>;
   }> {
-    return this.cache.wrap(CacheNamespace.STATISTICS, { forFrontend: period ?? null }, CacheTTL.STATISTICS, async () => {
+    return this.cache.wrap(CacheNamespace.STATISTICS, { forFrontend: period ?? null, v: 2 }, CacheTTL.STATISTICS, async () => {
     const dateFilter = this.buildDateFilter(period);
 
     // Các truy vấn độc lập => chạy song song, thời gian chờ = truy vấn chậm nhất
     // (revenue by month KHÔNG áp dụng date filter - độc lập)
     const [orderStats, topCustomers, topAgents, topProducts, rawRevenueData] = await Promise.all([
       this.getOrderStats(dateFilter),
-      this.getTopCustomersWithFullData(5, period),
-      this.getTopAgentsWithFullData(5, period),
-      this.getTopProductsWithFullData(5, period),
+      this.getTopCustomersWithFullData(10, period),
+      this.getTopAgentsWithFullData(10, period),
+      this.getTopProductsWithFullData(10, period),
       this.getRevenueByPeriod('month'),
     ]);
     const revenueByMonth = this.transformRevenueData(rawRevenueData);
@@ -533,6 +576,9 @@ export class StatisticsService {
       totalProfit: orderStats.totalProfit,
       totalDebt: orderStats.totalDebt,
       totalOrders: orderStats.totalOrders,
+      completedRevenue: orderStats.completedRevenue || 0,
+      codRevenue: orderStats.codRevenue || 0,
+      totalCost: orderStats.totalCost || 0,
       topCustomers,
       topAgents,
       topProducts,
@@ -546,6 +592,7 @@ export class StatisticsService {
     month: string;
     revenue: number;
     profit: number;
+    orders: number;
   }> {
     // Tạo map với 12 tháng, tất cả bắt đầu với giá trị 0
     const monthsMap = new Map();
@@ -553,7 +600,8 @@ export class StatisticsService {
       monthsMap.set(i, {
         month: `Tháng ${i}`,
         revenue: 0,
-        profit: 0
+        profit: 0,
+        orders: 0
       });
     }
 
@@ -566,7 +614,8 @@ export class StatisticsService {
           monthsMap.set(item._id, {
             month: `Tháng ${item._id}`,
             revenue,
-            profit
+            profit,
+            orders: item.totalOrders || 0
           });
         }
       });

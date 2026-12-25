@@ -56,12 +56,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 }
             case 'payment':
                 switch (status) {
+                    // Cùng màu với bảng đơn hàng: Đã thanh toán xanh, COD vàng, Công nợ đỏ
                     case PAYMENT_STATUS.COMPLETED:
                         return STATUS_COLORS.SUCCESS;
                     case PAYMENT_STATUS.DEBT:
-                        return STATUS_COLORS.WARNING;
-                    default:
                         return STATUS_COLORS.ERROR;
+                    default:
+                        return STATUS_COLORS.WARNING;
                 }
             case 'stock':
                 switch (status) {

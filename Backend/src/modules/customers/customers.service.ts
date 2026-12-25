@@ -342,18 +342,14 @@ export class CustomersService {
 
     // Tháng hiện tại
     const currentMonthStart = new Date(vietnamDate.getFullYear(), vietnamDate.getMonth(), 1);
-    const currentMonthFilter = TimezoneUtil.createDateRangeFilter(
-      currentMonthStart.toISOString(),
-      now.toISOString()
-    );
+    // Truyền Date (không phải chuỗi ISO): hàm lọc chỉ nhận chuỗi dạng YYYY-MM-DD,
+    // chuỗi ISO đầy đủ sẽ thành "Invalid Date" và làm lỗi cả API
+    const currentMonthFilter = TimezoneUtil.createDateRangeFilter(currentMonthStart, now);
 
     // Tháng trước
     const previousMonthStart = new Date(vietnamDate.getFullYear(), vietnamDate.getMonth() - 1, 1);
-    const previousMonthEnd = new Date(vietnamDate.getFullYear(), vietnamDate.getMonth(), 0);
-    const previousMonthFilter = TimezoneUtil.createDateRangeFilter(
-      previousMonthStart.toISOString(),
-      previousMonthEnd.toISOString()
-    );
+    const previousMonthEnd = new Date(vietnamDate.getFullYear(), vietnamDate.getMonth(), 0, 23, 59, 59, 999); // hết ngày cuối tháng
+    const previousMonthFilter = TimezoneUtil.createDateRangeFilter(previousMonthStart, previousMonthEnd);
 
     // Đếm khách hàng tháng hiện tại
     const currentMonthCustomers = await this.customerModel.countDocuments(currentMonthFilter);

@@ -68,7 +68,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({
         <>
             <div className="bg-white rounded-xl border border-gray-100 shadow-soft overflow-hidden h-full flex flex-col">
                 <div className="overflow-auto flex-1 min-h-0">
-                    <table className="min-w-full divide-y divide-gray-200">
+                    <table className="data-table actions-sticky divide-y divide-gray-200">
                         <thead className="bg-gray-50 sticky top-0 z-10">
                             <tr>
                                 <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -85,6 +85,9 @@ export const ProductTable: React.FC<ProductTableProps> = ({
                                 </th>
                                 <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Giá nhập
+                                </th>
+                                <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Giá bán
                                 </th>
                                 <th className="px-4 py-2.5 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                     Tồn kho
@@ -131,6 +134,11 @@ export const ProductTable: React.FC<ProductTableProps> = ({
                                                     {formatCurrency(product.avgImportPrice)}
                                                 </span>
                                             </div>
+                                        </td>
+                                        <td className="px-4 py-2.5 whitespace-nowrap">
+                                            <span className="text-sm font-semibold text-green-700">
+                                                {product.currentPrice ? formatCurrency(product.currentPrice) : <span className="text-gray-300">—</span>}
+                                            </span>
                                         </td>
                                         <td className="px-4 py-2.5 whitespace-nowrap">
                                             <div className="flex items-center">

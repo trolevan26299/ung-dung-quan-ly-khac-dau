@@ -107,7 +107,7 @@ const ProductStockTable: React.FC<ProductStockTableProps> = ({
     return (
         <div className="bg-white rounded-xl border border-gray-100 shadow-soft overflow-hidden h-full flex flex-col">
             <div className="overflow-auto flex-1 min-h-0">
-                <table className="min-w-full divide-y divide-gray-200">
+                <table className="data-table divide-y divide-gray-200">
                     <thead className="bg-gray-50 sticky top-0 z-10">
                         <tr>
                             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -611,7 +611,7 @@ export const Stock: React.FC = () => {
     };
 
     return (
-        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 123px)', minHeight: '400px' }}>
+        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 99px)', minHeight: '400px' }}>
             {/* Fixed: header + stats + tabs + filters */}
             <div className="flex-shrink-0 space-y-4">
             {/* Header */}

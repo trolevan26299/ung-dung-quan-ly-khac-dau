@@ -223,6 +223,9 @@ export interface Statistics {
   totalProfit: number;
   totalDebt: number;
   totalOrders: number;
+  completedRevenue?: number; // Đã thanh toán
+  codRevenue?: number; // COD chưa thu
+  totalCost?: number; // Giá vốn
   topCustomers: Array<{
     customer: Customer;
     totalAmount: number;
@@ -242,6 +245,7 @@ export interface Statistics {
     month: string;
     revenue: number;
     profit: number;
+    orders?: number;
   }>;
 }
 

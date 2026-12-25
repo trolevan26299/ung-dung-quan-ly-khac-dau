@@ -12,7 +12,7 @@ export const ORDER_STATUS = {
 } as const;
 
 export const ORDER_STATUS_LABELS = {
-  [ORDER_STATUS.ACTIVE]: 'Đang hoạt động',
+  [ORDER_STATUS.ACTIVE]: 'Hoàn thành', // khớp nhãn ở bảng đơn hàng
   [ORDER_STATUS.CANCELLED]: 'Đã hủy'
 } as const;
 
@@ -24,7 +24,7 @@ export const PAYMENT_STATUS = {
 } as const;
 
 export const PAYMENT_STATUS_LABELS = {
-  [PAYMENT_STATUS.PENDING]: 'Chờ thanh toán',
+  [PAYMENT_STATUS.PENDING]: 'COD', // khớp nhãn ở bảng đơn hàng
   [PAYMENT_STATUS.COMPLETED]: 'Đã thanh toán', 
   [PAYMENT_STATUS.DEBT]: 'Công nợ'
 } as const;

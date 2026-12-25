@@ -43,6 +43,7 @@ import { UserStats } from '../components/users/UserStats';
 
 // Hooks
 import { useConfirm } from '../hooks';
+import { useDebounce } from '../hooks/useDebounce';
 import { useToast } from '../contexts/ToastContext';
 
 // Icons
@@ -60,6 +61,7 @@ const Users: React.FC = () => {
     const { success, error: showError } = useToast();
 
     const [searchTerm, setSearchTerm] = useState('');
+    const debouncedSearch = useDebounce(searchTerm, 400); // chỉ gọi API khi ngừng gõ
     const [roleFilter, setRoleFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('all');
     const [currentPage, setCurrentPage] = useState(1);
@@ -88,7 +90,7 @@ const Users: React.FC = () => {
             const params: any = {
                 page: currentPage,
                 limit: pageSize,
-                search: searchTerm,
+                search: debouncedSearch,
             };
 
             // Add role filter if not 'all'
@@ -104,7 +106,7 @@ const Users: React.FC = () => {
             dispatch(fetchUsers(params));
             dispatch(fetchUserStats());
         }
-    }, [dispatch, currentPage, searchTerm, pageSize, roleFilter, statusFilter, isAdmin]);
+    }, [dispatch, currentPage, debouncedSearch, pageSize, roleFilter, statusFilter, isAdmin]);
 
     // If not admin, show forbidden page
     if (!isAdmin) {
@@ -287,7 +289,7 @@ const Users: React.FC = () => {
     };
 
     return (
-        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 123px)', minHeight: '400px' }}>
+        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 99px)', minHeight: '400px' }}>
             {/* Fixed: header + stats + filters */}
             <div className="flex-shrink-0 space-y-4">
             {/* Header */}

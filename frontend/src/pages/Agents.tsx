@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { AppDispatch, RootState } from '../store';
 import { createAgent, deleteAgent, fetchAgents, updateAgent, setSearchTerm, setPage, setPageSize } from '../store/slices/agentsSlice';
 import { useConfirm } from '../hooks';
+import { useDebounce } from '../hooks/useDebounce';
 import { useToast } from '../contexts/ToastContext';
 import type { Agent, CreateAgentRequest } from '../types';
 
@@ -124,10 +125,15 @@ export const Agents: React.FC = () => {
         setIsFormOpen(true);
     };
 
-    const handleSearch = (searchValue: string) => {
-        dispatch(setSearchTerm(searchValue));
+    // Ô tìm kiếm giữ giá trị riêng, chỉ gọi API khi ngừng gõ 400ms
+    const [searchInput, setSearchInput] = useState(searchTerm);
+    const debouncedSearch = useDebounce(searchInput, 400);
+    useEffect(() => {
+        if (debouncedSearch === searchTerm) return;
+        dispatch(setSearchTerm(debouncedSearch));
         dispatch(setPage(1)); // Reset to first page when searching
-    };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [debouncedSearch]);
 
     const handlePageChange = (page: number) => {
         dispatch(setPage(page));
@@ -210,7 +216,7 @@ export const Agents: React.FC = () => {
     };
 
     return (
-        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 123px)', minHeight: '400px' }}>
+        <div className="flex flex-col overflow-hidden" style={{ height: 'calc(100vh - 99px)', minHeight: '400px' }}>
             {/* Fixed: header + filters */}
             <div className="flex-shrink-0 space-y-4">
             {/* Header */}
@@ -236,8 +242,8 @@ export const Agents: React.FC = () => {
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                                 <Input
                                     placeholder="Tìm kiếm theo tên, số điện thoại..."
-                                    value={searchTerm}
-                                    onChange={(e) => handleSearch(e.target.value)}
+                                    value={searchInput}
+                                    onChange={(e) => setSearchInput(e.target.value)}
                                     className="pl-10"
                                 />
                             </div>

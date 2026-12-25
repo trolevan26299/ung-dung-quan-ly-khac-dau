@@ -131,8 +131,8 @@ export const OrderTable: React.FC<OrderTableProps> = ({
         <>
             <div className="bg-white rounded-xl border border-gray-100 shadow-soft flex flex-col h-full overflow-hidden">
                 {/* Single Table with Fixed Header */}
-                <div className="overflow-x-auto overflow-y-auto flex-1" style={{ maxHeight: 'calc(100vh - 293px)' }}>
-                    <table className="min-w-full table-fixed">
+                <div className="overflow-x-auto overflow-y-auto flex-1" style={{ maxHeight: 'calc(100vh - 269px)' }}>
+                    <table className="data-table actions-sticky">
                         <thead className="bg-gray-50 sticky top-0 z-10">
                             <tr>
                                 <th className="px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-10">
@@ -234,13 +234,26 @@ export const OrderTable: React.FC<OrderTableProps> = ({
                                             </span>
                                         </div>
                                     </td>
-                                    <td className="px-2 py-2 whitespace-nowrap w-20">
-                                        <div className="flex items-center">
-                                            <Package className="w-3.5 h-3.5 text-gray-400 mr-1.5 shrink-0" />
-                                            <span className="text-sm text-gray-900">
-                                                {safeNumber(order.items?.length || 0)} SP
-                                            </span>
-                                        </div>
+                                    <td className="px-2 py-2 max-w-[220px]">
+                                        {/* Tên sản phẩm đầu tiên + số sản phẩm còn lại; rê chuột xem đủ */}
+                                        <Tooltip
+                                            content={(order.items || [])
+                                                .map(item => `${safeString(item.productName || 'SP')} × ${safeNumber(item.quantity)}`)
+                                                .join(', ') || 'Không có sản phẩm'}
+                                            side="top"
+                                        >
+                                            <div className="flex items-center text-sm text-gray-900 cursor-help">
+                                                <Package className="w-3.5 h-3.5 text-gray-400 mr-1.5 shrink-0" />
+                                                <span className="truncate">
+                                                    {safeString(order.items?.[0]?.productName || `${safeNumber(order.items?.length || 0)} SP`)}
+                                                </span>
+                                                {(order.items?.length || 0) > 1 && (
+                                                    <span className="ml-1 shrink-0 rounded bg-gray-100 px-1 text-xs text-gray-600">
+                                                        +{(order.items?.length || 0) - 1}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </Tooltip>
                                     </td>
                                     <td className="px-2 py-2 whitespace-nowrap w-24">
                                         <span className="text-sm font-semibold text-green-600">
@@ -283,12 +296,14 @@ export const OrderTable: React.FC<OrderTableProps> = ({
                                             >
                                                 <Edit className="w-3 h-3" />
                                             </Button>
+                                            {/* Thao tác này HỦY đơn (hoàn kho), không xóa hẳn */}
                                             <Button
                                                 variant="danger"
                                                 size="xs"
                                                 onClick={() => handleDelete(order)}
-                                                className="h-7 w-7 p-0"
-                                                title="Xóa"
+                                                disabled={order.status === 'cancelled'}
+                                                className={`h-7 w-7 p-0 ${order.status === 'cancelled' ? 'opacity-40 cursor-not-allowed' : ''}`}
+                                                title={order.status === 'cancelled' ? 'Đơn đã hủy' : 'Hủy đơn'}
                                             >
                                                 <Trash2 className="w-3 h-3" />
                                             </Button>
@@ -298,6 +313,20 @@ export const OrderTable: React.FC<OrderTableProps> = ({
                             );
                             })}
                         </tbody>
+                        {/* Tổng của trang đang xem */}
+                        <tfoot className="sticky bottom-0 z-10">
+                            <tr>
+                                <td colSpan={7} className="text-right">
+                                    Tổng trang ({(orders || []).length} đơn)
+                                </td>
+                                <td className="whitespace-nowrap text-green-700">
+                                    {formatCurrency((orders || []).reduce((sum, o) => sum + (o.status === 'cancelled' ? 0 : o.totalAmount || 0), 0))}
+                                </td>
+                                <td colSpan={4} className="text-xs font-normal text-gray-400">
+                                    không tính đơn đã hủy
+                                </td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>

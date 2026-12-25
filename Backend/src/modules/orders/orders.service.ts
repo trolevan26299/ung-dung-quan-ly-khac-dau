@@ -273,8 +273,9 @@ export class OrdersService {
         }).select('_id name')
       ]);
 
-      const customerIds = matchingCustomers.map(c => c._id.toString());
-      const agentIds = matchingAgents.map(a => a._id.toString());
+      // Mã khách / đại lý trong đơn có thể lưu dạng ObjectId hoặc chuỗi (dữ liệu cũ) => khớp cả 2 dạng
+      const customerIds = matchingCustomers.flatMap(c => [c._id, c._id.toString()]);
+      const agentIds = matchingAgents.flatMap(a => [a._id, a._id.toString()]);
 
       filter.$or = [
         { orderNumber: { $regex: search, $options: 'i' } },

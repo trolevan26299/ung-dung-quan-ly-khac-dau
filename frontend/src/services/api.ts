@@ -294,7 +294,36 @@ export const statisticsApi = {
     const response = await api.get('/statistics/top-products', { params });
     return response.data;
   },
+
+  getDebtReport: async (): Promise<DebtReport> => {
+    const response = await api.get('/statistics/debt-report', { timeout: 90000 });
+    return response.data as DebtReport;
+  },
 };
+
+// Báo cáo công nợ: đơn chưa thu tiền (Công nợ + COD) gom theo khách hàng
+export interface DebtReportRow {
+  customerId: string;
+  agentId?: string;
+  customerName: string;
+  customerPhone: string;
+  agentName: string;
+  totalDebt: number;
+  debtAmount: number;
+  codAmount: number;
+  orderCount: number;
+  oldestOrder: string;
+  latestOrder: string;
+}
+
+export interface DebtReport {
+  totalDebt: number;
+  debtAmount: number;
+  codAmount: number;
+  orderCount: number;
+  debtCount: number;
+  debtOrders: DebtReportRow[];
+}
 
 // Customers API
 export const customersApi = {

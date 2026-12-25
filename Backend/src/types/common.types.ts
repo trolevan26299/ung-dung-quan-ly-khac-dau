@@ -39,6 +39,9 @@ export interface OrderStats {
   totalRevenue: number;
   totalDebt: number;
   totalProfit: number;
+  completedRevenue?: number; // Đã thanh toán
+  codRevenue?: number; // COD chưa thu
+  totalCost?: number; // Giá vốn theo giá nhập trung bình
 }
 
 export interface ProductStats {

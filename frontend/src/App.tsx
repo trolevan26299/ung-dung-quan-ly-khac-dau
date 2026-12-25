@@ -19,6 +19,7 @@ const Categories = lazy(() => import('./pages/Categories').then(m => ({ default:
 const Orders = lazy(() => import('./pages/Orders').then(m => ({ default: m.Orders })));
 const Stock = lazy(() => import('./pages/Stock').then(m => ({ default: m.Stock })));
 const Statistics = lazy(() => import('./pages/Statistics').then(m => ({ default: m.Statistics })));
+const Debts = lazy(() => import('./pages/Debts').then(m => ({ default: m.Debts })));
 const CompanyLookup = lazy(() => import('./pages/CompanyLookup').then(m => ({ default: m.CompanyLookup })));
 const ClientAccounts = lazy(() => import('./pages/ClientAccounts').then(m => ({ default: m.ClientAccounts })));
 
@@ -55,6 +56,7 @@ const AppRouter: React.FC = () => {
           <Route path="/orders" element={<Orders />} />
           <Route path="/stock" element={<Stock />} />
           <Route path="/statistics" element={<Statistics />} />
+          <Route path="/debts" element={<Debts />} />
           <Route path="/company-lookup" element={<CompanyLookup />} />
           <Route path="/client-accounts" element={<ClientAccounts />} />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />

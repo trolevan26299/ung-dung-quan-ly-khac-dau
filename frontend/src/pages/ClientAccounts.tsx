@@ -136,7 +136,7 @@ export const ClientAccounts: React.FC = () => {
 
             <Card>
                 <CardContent className="p-0 overflow-x-auto">
-                    <table className="w-full text-sm">
+                    <table className="data-table actions-sticky w-full">
                         <thead className="bg-gray-50 text-left text-gray-500">
                             <tr>
                                 <th className="px-4 py-3 font-medium">Tên đăng nhập</th>

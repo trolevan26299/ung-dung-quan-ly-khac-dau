@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -38,7 +38,7 @@
   }
   
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Be Vietnam Pro', 'Inter', system-ui, -apple-system, sans-serif;
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
     line-height: 1.5;
@@ -51,6 +51,47 @@
   #root {
     height: 100%;
     min-height: 100vh;
+  }
+}
+
+@layer components {
+  /* Bảng dữ liệu gọn, dùng chung cho mọi bảng danh sách: thêm class "data-table" vào <table>.
+     Dùng ! để thắng padding riêng đang viết ở từng ô. */
+  .data-table {
+    @apply min-w-full text-sm;
+  }
+  .data-table thead th {
+    @apply !px-3 !py-2 whitespace-nowrap bg-gray-50 text-[11px] font-semibold uppercase tracking-wide text-gray-500;
+  }
+  .data-table tbody td {
+    @apply !px-3 !py-1.5 align-middle;
+  }
+  .data-table tbody tr {
+    @apply transition-colors hover:!bg-blue-50/60;
+  }
+  .data-table tbody tr:nth-child(even) {
+    @apply bg-slate-50/50;
+  }
+  .data-table tfoot td {
+    @apply !px-3 !py-2 bg-gray-50 text-sm font-semibold text-gray-700 border-t border-gray-200;
+  }
+  /* Cột thao tác luôn hiện ở mép phải khi bảng cuộn ngang */
+  .data-table.actions-sticky thead th:last-child,
+  .data-table.actions-sticky tbody td:last-child,
+  .data-table .sticky-actions {
+    @apply sticky right-0 z-[1] bg-white shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.12)];
+  }
+  .data-table.actions-sticky thead th:last-child,
+  .data-table thead .sticky-actions {
+    @apply z-20 bg-gray-50;
+  }
+  .data-table.actions-sticky tbody tr:nth-child(even) td:last-child,
+  .data-table tbody tr:nth-child(even) .sticky-actions {
+    @apply bg-slate-50;
+  }
+  .data-table.actions-sticky tbody tr:hover td:last-child,
+  .data-table tbody tr:hover .sticky-actions {
+    @apply bg-blue-50;
   }
 }
 
