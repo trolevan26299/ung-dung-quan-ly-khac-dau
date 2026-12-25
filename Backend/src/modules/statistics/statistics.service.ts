@@ -705,6 +705,10 @@ export class StatisticsService {
           totalOrders: { $sum: 1 }
         }
       },
+      // Lấy top N TRƯỚC rồi mới $lookup: lookup dùng $expr/$toString không dùng được index,
+      // nếu lookup cho mọi nhóm thì quét cả collection N lần => quá chậm khi dữ liệu lớn (timeout)
+      { $sort: { totalAmount: -1 } },
+      { $limit: limit },
       {
         $lookup: {
           from: 'customers',
@@ -727,7 +731,6 @@ export class StatisticsService {
       },
       { $unwind: { path: '$customer', preserveNullAndEmptyArrays: true } },
       { $sort: { totalAmount: -1 } },
-      { $limit: limit },
       {
         $project: {
           customer: {
@@ -764,6 +767,10 @@ export class StatisticsService {
           totalOrders: { $sum: 1 }
         }
       },
+      // Lấy top N TRƯỚC rồi mới $lookup: lookup dùng $expr/$toString không dùng được index,
+      // nếu lookup cho mọi nhóm thì quét cả collection N lần => quá chậm khi dữ liệu lớn (timeout)
+      { $sort: { totalAmount: -1 } },
+      { $limit: limit },
       {
         $lookup: {
           from: 'agents',
@@ -786,7 +793,6 @@ export class StatisticsService {
       },
       { $unwind: { path: '$agent', preserveNullAndEmptyArrays: true } },
       { $sort: { totalAmount: -1 } },
-      { $limit: limit },
       {
         $project: {
           agent: {
@@ -823,6 +829,10 @@ export class StatisticsService {
           totalRevenue: { $sum: '$items.totalPrice' }
         }
       },
+      // Lấy top N TRƯỚC rồi mới $lookup: lookup dùng $expr/$toString không dùng được index,
+      // nếu lookup cho mọi nhóm thì quét cả collection N lần => quá chậm khi dữ liệu lớn (timeout)
+      { $sort: { totalRevenue: -1 } },
+      { $limit: limit },
       {
         $lookup: {
           from: 'products',
@@ -845,7 +855,6 @@ export class StatisticsService {
       },
       { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
       { $sort: { totalRevenue: -1 } },
-      { $limit: limit },
       {
         $project: {
           product: {
