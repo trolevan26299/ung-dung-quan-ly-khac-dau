@@ -62,7 +62,14 @@ export const Statistics: React.FC = () => {
             });
             setStatistics(response);
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Lỗi khi tải thống kê');
+            // Không có phản hồi = quá thời gian chờ hoặc mất kết nối
+            const noResponse = err.code === 'ECONNABORTED' || !err.response;
+            setError(
+                err.response?.data?.message ||
+                    (noResponse
+                        ? 'Máy chủ phản hồi quá lâu hoặc mất kết nối, vui lòng thử lại.'
+                        : 'Lỗi khi tải thống kê')
+            );
         } finally {
             setIsLoading(false);
         }
@@ -127,8 +134,12 @@ export const Statistics: React.FC = () => {
 
             {/* Error Message */}
             {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-                    {error}
+                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center justify-between gap-3">
+                    <span>{error}</span>
+                    <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isLoading}>
+                        <RefreshCw className="w-4 h-4 mr-2" />
+                        Thử lại
+                    </Button>
                 </div>
             )}
 

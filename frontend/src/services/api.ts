@@ -266,7 +266,8 @@ export const stockApi = {
 // Statistics API
 export const statisticsApi = {
   getOverview: async (params?: { startDate?: string; endDate?: string }): Promise<Statistics> => {
-    const response = await api.get('/statistics/overview', { params });
+    // Dừng trước giới hạn 100s của Cloudflare để báo lỗi rõ ràng thay vì treo
+    const response = await api.get('/statistics/overview', { params, timeout: 90000 });
     return response.data as Statistics;
   },
   

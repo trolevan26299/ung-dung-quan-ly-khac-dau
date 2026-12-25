@@ -61,26 +61,30 @@ export class StatisticsService {
       ...dateFilter 
     };
 
-    // Tổng doanh thu từ tất cả đơn hàng active
-    const totalStats = await this.orderModel.aggregate([
-      { $match: filter },
-      {
-        $group: {
-          _id: null,
-          totalOrders: { $sum: 1 },
-          totalRevenue: { $sum: '$totalAmount' },
-          totalDebt: {
-            $sum: {
-              $cond: [{ $eq: ['$paymentStatus', PaymentStatus.DEBT] }, '$totalAmount', 0]
-            }
-          },
-          completedRevenue: {
-            $sum: {
-              $cond: [{ $eq: ['$paymentStatus', PaymentStatus.COMPLETED] }, '$totalAmount', 0]
+    // Tổng doanh thu (mọi đơn active) + lợi nhuận: 2 truy vấn chạy song song
+    const [totalStats, profitStats] = await Promise.all([
+      this.orderModel.aggregate([
+        { $match: filter },
+        {
+          $group: {
+            _id: null,
+            totalOrders: { $sum: 1 },
+            totalRevenue: { $sum: '$totalAmount' },
+            totalDebt: {
+              $sum: {
+                $cond: [{ $eq: ['$paymentStatus', PaymentStatus.DEBT] }, '$totalAmount', 0]
+              }
+            },
+            completedRevenue: {
+              $sum: {
+                $cond: [{ $eq: ['$paymentStatus', PaymentStatus.COMPLETED] }, '$totalAmount', 0]
+              }
             }
           }
         }
-      }
+      ]),
+      // Lợi nhuận thực tế dựa trên giá nhập
+      this.orderModel.aggregate(this.costAndSalesPipeline(filter)),
     ]);
 
     const result = totalStats[0] || {
@@ -90,69 +94,7 @@ export class StatisticsService {
       completedRevenue: 0
     };
 
-    // Tính lợi nhuận thực tế dựa trên giá nhập - sử dụng logic tương tự getRevenueByPeriod
-    const profitStats = await this.orderModel.aggregate([
-      { $match: filter },
-      { $unwind: '$items' },
-      {
-        $addFields: {
-          'items.productObjectId': {
-            $cond: {
-              if: { $type: '$items.productId' },
-              then: {
-                $cond: {
-                  if: { $eq: [{ $type: '$items.productId' }, 'objectId'] },
-                  then: '$items.productId',
-                  else: { $toObjectId: '$items.productId' }
-                }
-              },
-              else: null
-            }
-          }
-        }
-      },
-      {
-        $lookup: {
-          from: 'products',
-          localField: 'items.productObjectId',
-          foreignField: '_id',
-          as: 'product'
-        }
-      },
-      { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
-      {
-        $group: {
-          _id: null,
-          totalCost: {
-            $sum: {
-              $multiply: [
-                '$items.quantity',
-                { $ifNull: ['$product.avgImportPrice', 0] }
-              ]
-            }
-          },
-          totalSalesValue: {
-            $sum: {
-              $multiply: ['$items.quantity', '$items.unitPrice']
-            }
-          },
-          // Debug: count products found
-          productsFound: {
-            $sum: {
-              $cond: [{ $ne: ['$product', null] }, 1, 0]
-            }
-          },
-          totalItems: { $sum: 1 }
-        }
-      }
-    ]);
-
-    const profitResult = profitStats[0] || {
-      totalCost: 0,
-      totalSalesValue: 0,
-      productsFound: 0,
-      totalItems: 0
-    };
+    const profitResult = profitStats[0] || { totalCost: 0, totalSalesValue: 0 };
 
     const totalProfit = profitResult.totalSalesValue - profitResult.totalCost;
 
@@ -310,79 +252,32 @@ export class StatisticsService {
         break;
     }
 
-    // Tối ưu: Sử dụng aggregation để tính profit luôn thay vì loop
-    // Lấy doanh thu theo tháng
-    const revenueData = await this.orderModel.aggregate([
-      { $match: matchCondition },
-      {
-        $group: {
-          _id: groupBy,
-          totalRevenue: { $sum: '$totalAmount' },
-          totalOrders: { $sum: 1 },
-          avgOrderValue: { $avg: '$totalAmount' },
-          completedRevenue: {
-            $sum: {
-              $cond: [{ $eq: ['$paymentStatus', PaymentStatus.COMPLETED] }, '$totalAmount', 0]
-            }
-          },
-          debtRevenue: {
-            $sum: {
-              $cond: [{ $in: ['$paymentStatus', [PaymentStatus.PENDING, PaymentStatus.DEBT]] }, '$totalAmount', 0]
-            }
-          }
-        }
-      },
-      { $sort: { '_id': 1 } }
-    ]);
-
-    // Tính lợi nhuận riêng cho từng tháng
-    const profitData = await this.orderModel.aggregate([
-      { $match: matchCondition },
-      { $unwind: '$items' },
-      {
-        $addFields: {
-          'items.productObjectId': {
-            $cond: {
-              if: { $type: '$items.productId' },
-              then: {
-                $cond: {
-                  if: { $eq: [{ $type: '$items.productId' }, 'objectId'] },
-                  then: '$items.productId',
-                  else: { $toObjectId: '$items.productId' }
-                }
-              },
-              else: null
+    // Doanh thu và lợi nhuận theo kỳ: 2 truy vấn chạy song song
+    const [revenueData, profitData] = await Promise.all([
+      this.orderModel.aggregate([
+        { $match: matchCondition },
+        {
+          $group: {
+            _id: groupBy,
+            totalRevenue: { $sum: '$totalAmount' },
+            totalOrders: { $sum: 1 },
+            avgOrderValue: { $avg: '$totalAmount' },
+            completedRevenue: {
+              $sum: {
+                $cond: [{ $eq: ['$paymentStatus', PaymentStatus.COMPLETED] }, '$totalAmount', 0]
+              }
+            },
+            debtRevenue: {
+              $sum: {
+                $cond: [{ $in: ['$paymentStatus', [PaymentStatus.PENDING, PaymentStatus.DEBT]] }, '$totalAmount', 0]
+              }
             }
           }
-        }
-      },
-      {
-        $lookup: {
-          from: 'products',
-          localField: 'items.productObjectId',
-          foreignField: '_id',
-          as: 'product'
-        }
-      },
-      { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
-      {
-        $group: {
-          _id: groupBy,
-          totalCost: {
-            $sum: {
-              $multiply: [
-                '$items.quantity',
-                { $ifNull: ['$product.avgImportPrice', 0] }
-              ]
-            }
-          },
-          totalSalesValue: {
-            $sum: {
-              $multiply: ['$items.quantity', '$items.unitPrice']
-            }
-          }
-        }
-      }
+        },
+        { $sort: { '_id': 1 } }
+      ]),
+      // Lợi nhuận riêng cho từng kỳ
+      this.orderModel.aggregate(this.costAndSalesPipeline(matchCondition, groupBy)),
     ]);
 
     // Kết hợp doanh thu và lợi nhuận
@@ -622,20 +517,15 @@ export class StatisticsService {
     return this.cache.wrap(CacheNamespace.STATISTICS, { forFrontend: period ?? null }, CacheTTL.STATISTICS, async () => {
     const dateFilter = this.buildDateFilter(period);
 
-    // Lấy thống kê cơ bản từ orders
-    const orderStats = await this.getOrderStats(dateFilter);
-
-    // Lấy top customers với full data
-    const topCustomers = await this.getTopCustomersWithFullData(5, period);
-
-    // Lấy top agents với full data
-    const topAgents = await this.getTopAgentsWithFullData(5, period);
-
-    // Lấy top products với full data
-    const topProducts = await this.getTopProductsWithFullData(5, period);
-
-    // Lấy revenue by month và transform format (KHÔNG áp dụng date filter - độc lập)
-    const rawRevenueData = await this.getRevenueByPeriod('month');
+    // Các truy vấn độc lập => chạy song song, thời gian chờ = truy vấn chậm nhất
+    // (revenue by month KHÔNG áp dụng date filter - độc lập)
+    const [orderStats, topCustomers, topAgents, topProducts, rawRevenueData] = await Promise.all([
+      this.getOrderStats(dateFilter),
+      this.getTopCustomersWithFullData(5, period),
+      this.getTopAgentsWithFullData(5, period),
+      this.getTopProductsWithFullData(5, period),
+      this.getRevenueByPeriod('month'),
+    ]);
     const revenueByMonth = this.transformRevenueData(rawRevenueData);
 
     return {
@@ -686,174 +576,109 @@ export class StatisticsService {
     return Array.from(monthsMap.values());
   }
 
-  // Top customers với full customer data
-  private async getTopCustomersWithFullData(limit: number = 5, period?: StatisticsPeriod) {
-    const dateFilter = this.buildDateFilter(period);
+  // ===== Helpers cho aggregation =====
 
-    const pipeline: any[] = [
-      { 
-        $match: { 
-          status: 'active',
-          customerId: { $exists: true },
-          ...dateFilter 
-        } 
-      },
+  // Mã khách/đại lý/sản phẩm có thể là ObjectId hoặc chuỗi (dữ liệu cũ) => gom về ObjectId
+  private toObjectIdExpr(field: string) {
+    return { $convert: { input: field, to: 'objectId', onError: field, onNull: field } };
+  }
+
+  // Ghép thông tin chi tiết theo _id của nhóm, tra bằng index _id (thử cả dạng ObjectId và chuỗi)
+  private lookupByIdStages(from: string, as: string): any[] {
+    return [
+      { $addFields: { lookupIds: ['$_id', { $toString: '$_id' }] } },
+      { $lookup: { from, localField: 'lookupIds', foreignField: '_id', as } },
+      { $unwind: { path: '$' + as, preserveNullAndEmptyArrays: true } },
+    ];
+  }
+
+  // Giá vốn + doanh số theo nhóm (groupKey null = 1 nhóm). Gom theo sản phẩm TRƯỚC rồi mới tra giá nhập:
+  // mỗi sản phẩm chỉ tra 1 lần thay vì 1 lần cho mỗi dòng hàng của mỗi đơn.
+  private costAndSalesPipeline(match: any, groupKey: any = null): any[] {
+    return [
+      { $match: match },
+      { $unwind: '$items' },
       {
         $group: {
-          _id: '$customerId',
+          _id: { group: groupKey, productId: this.toObjectIdExpr('$items.productId') },
+          quantity: { $sum: '$items.quantity' },
+          salesValue: { $sum: { $multiply: ['$items.quantity', '$items.unitPrice'] } }
+        }
+      },
+      { $addFields: { lookupIds: ['$_id.productId', { $toString: '$_id.productId' }] } },
+      { $lookup: { from: 'products', localField: 'lookupIds', foreignField: '_id', as: 'product' } },
+      {
+        $group: {
+          _id: '$_id.group',
+          totalCost: {
+            $sum: {
+              $multiply: ['$quantity', { $ifNull: [{ $arrayElemAt: ['$product.avgImportPrice', 0] }, 0] }]
+            }
+          },
+          totalSalesValue: { $sum: '$salesValue' }
+        }
+      }
+    ];
+  }
+
+  // Top N khách hàng / đại lý theo tổng tiền, chỉ ghép thông tin chi tiết cho N dòng đầu
+  private topByAmountWithDetails(match: any, idField: string, from: string, as: string, limit: number) {
+    return this.orderModel.aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: this.toObjectIdExpr(idField),
           totalAmount: { $sum: '$totalAmount' },
           totalOrders: { $sum: 1 }
         }
       },
-      // Lấy top N TRƯỚC rồi mới $lookup: lookup dùng $expr/$toString không dùng được index,
-      // nếu lookup cho mọi nhóm thì quét cả collection N lần => quá chậm khi dữ liệu lớn (timeout)
       { $sort: { totalAmount: -1 } },
       { $limit: limit },
-      {
-        $lookup: {
-          from: 'customers',
-          let: { customerId: '$_id' },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $or: [
-                    { $eq: ['$_id', '$$customerId'] },
-                    { $eq: [{ $toString: '$_id' }, { $toString: '$$customerId' }] },
-                    { $eq: ['$_id', { $toString: '$$customerId' }] }
-                  ]
-                }
-              }
-            }
-          ],
-          as: 'customer'
-        }
-      },
-      { $unwind: { path: '$customer', preserveNullAndEmptyArrays: true } },
+      ...this.lookupByIdStages(from, as),
       { $sort: { totalAmount: -1 } },
       {
         $project: {
-          customer: {
-            _id: '$customer._id',
-            name: '$customer.name',
-            phone: '$customer.phone',
-            address: '$customer.address'
+          [as]: {
+            _id: '$' + as + '._id',
+            name: '$' + as + '.name',
+            phone: '$' + as + '.phone',
+            address: '$' + as + '.address'
           },
           totalAmount: 1,
           totalOrders: 1
         }
       }
-    ];
+    ]);
+  }
 
-    return this.orderModel.aggregate(pipeline);
+  // Top customers với full customer data
+  private async getTopCustomersWithFullData(limit: number = 5, period?: StatisticsPeriod) {
+    const match = { status: 'active', customerId: { $exists: true }, ...this.buildDateFilter(period) };
+    return this.topByAmountWithDetails(match, '$customerId', 'customers', 'customer', limit);
   }
 
   // Top agents với full agent data
   private async getTopAgentsWithFullData(limit: number = 5, period?: StatisticsPeriod) {
-    const dateFilter = this.buildDateFilter(period);
-
-    const pipeline: any[] = [
-      { 
-        $match: { 
-          status: 'active',
-          agentId: { $exists: true },
-          ...dateFilter 
-        } 
-      },
-      {
-        $group: {
-          _id: '$agentId',
-          totalAmount: { $sum: '$totalAmount' },
-          totalOrders: { $sum: 1 }
-        }
-      },
-      // Lấy top N TRƯỚC rồi mới $lookup: lookup dùng $expr/$toString không dùng được index,
-      // nếu lookup cho mọi nhóm thì quét cả collection N lần => quá chậm khi dữ liệu lớn (timeout)
-      { $sort: { totalAmount: -1 } },
-      { $limit: limit },
-      {
-        $lookup: {
-          from: 'agents',
-          let: { agentId: '$_id' },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $or: [
-                    { $eq: ['$_id', '$$agentId'] },
-                    { $eq: [{ $toString: '$_id' }, { $toString: '$$agentId' }] },
-                    { $eq: ['$_id', { $toString: '$$agentId' }] }
-                  ]
-                }
-              }
-            }
-          ],
-          as: 'agent'
-        }
-      },
-      { $unwind: { path: '$agent', preserveNullAndEmptyArrays: true } },
-      { $sort: { totalAmount: -1 } },
-      {
-        $project: {
-          agent: {
-            _id: '$agent._id',
-            name: '$agent.name',
-            phone: '$agent.phone',
-            address: '$agent.address'
-          },
-          totalAmount: 1,
-          totalOrders: 1
-        }
-      }
-    ];
-
-    return this.orderModel.aggregate(pipeline);
+    const match = { status: 'active', agentId: { $exists: true }, ...this.buildDateFilter(period) };
+    return this.topByAmountWithDetails(match, '$agentId', 'agents', 'agent', limit);
   }
 
   // Top products với full product data
   private async getTopProductsWithFullData(limit: number = 5, period?: StatisticsPeriod) {
-    const dateFilter = this.buildDateFilter(period);
-
-    const pipeline: any[] = [
-      { 
-        $match: { 
-          status: 'active',
-          ...dateFilter 
-        } 
-      },
+    return this.orderModel.aggregate([
+      { $match: { status: 'active', ...this.buildDateFilter(period) } },
       { $unwind: '$items' },
       {
         $group: {
-          _id: '$items.productId',
+          _id: this.toObjectIdExpr('$items.productId'),
           totalSold: { $sum: '$items.quantity' },
           totalRevenue: { $sum: '$items.totalPrice' }
         }
       },
-      // Lấy top N TRƯỚC rồi mới $lookup: lookup dùng $expr/$toString không dùng được index,
-      // nếu lookup cho mọi nhóm thì quét cả collection N lần => quá chậm khi dữ liệu lớn (timeout)
+      // Lấy top N TRƯỚC rồi mới ghép thông tin sản phẩm
       { $sort: { totalRevenue: -1 } },
       { $limit: limit },
-      {
-        $lookup: {
-          from: 'products',
-          let: { productId: '$_id' },
-          pipeline: [
-            {
-              $match: {
-                $expr: {
-                  $or: [
-                    { $eq: ['$_id', '$$productId'] },
-                    { $eq: [{ $toString: '$_id' }, { $toString: '$$productId' }] },
-                    { $eq: ['$_id', { $toString: '$$productId' }] }
-                  ]
-                }
-              }
-            }
-          ],
-          as: 'product'
-        }
-      },
-      { $unwind: { path: '$product', preserveNullAndEmptyArrays: true } },
+      ...this.lookupByIdStages('products', 'product'),
       { $sort: { totalRevenue: -1 } },
       {
         $project: {
@@ -867,9 +692,7 @@ export class StatisticsService {
           totalRevenue: 1
         }
       }
-    ];
-
-    return this.orderModel.aggregate(pipeline);
+    ]);
   }
 
   // Lấy dữ liệu doanh thu theo năm
